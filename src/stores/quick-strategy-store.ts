@@ -72,7 +72,16 @@ const applyAiTradeLimit = (strategy_dom: Document, max_trades: number) => {
         throw new Error('This strategy template cannot accept a trade limit.');
     }
 
-    trade_again.setAttribute('tg_ai_max_trades', String(limit));
+    const mutation = strategy_dom.createElement('mutation');
+    mutation.setAttribute('ai_max_trades', String(limit));
+    const existing_mutation = Array.from(trade_again.children).find(
+        child => child.tagName.toLowerCase() === 'mutation'
+    );
+    if (existing_mutation) {
+        trade_again.replaceChild(mutation, existing_mutation);
+    } else {
+        trade_again.insertBefore(mutation, trade_again.firstChild);
+    }
 };
 
 export default class QuickStrategyStore implements IQuickStrategyStore {
