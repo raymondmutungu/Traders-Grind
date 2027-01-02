@@ -47,7 +47,6 @@ window.Blockly.JavaScript.javascriptGenerator.forBlock.trade_again = block => {
     }
 
     return `
-        Bot.isTradeAgain(true);\\n
-        return true;\\n
-    `;
-};
+        Bot.isTradeAgain(true);
+        return true;
+    `;};
