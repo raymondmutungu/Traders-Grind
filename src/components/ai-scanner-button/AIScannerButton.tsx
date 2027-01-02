@@ -92,11 +92,14 @@ const AIScannerButton = ({ onClick }: TAIScannerButtonProps) => {
         if (pointerIdRef.current !== e.pointerId) return;
 
         const wasClick = shouldClickOnReleaseRef.current && !draggedRef.current;
-        // Prevent the browser's follow-up click from firing a second activation.
-        suppressNativeClickRef.current = true;
-        window.setTimeout(() => {
-            suppressNativeClickRef.current = false;
-        }, 500);
+        // A tap is activated by the browser's native click. Suppress only the
+        // synthetic click that follows a drag, otherwise a normal tap is lost.
+        suppressNativeClickRef.current = !wasClick;
+        if (!wasClick) {
+            window.setTimeout(() => {
+                suppressNativeClickRef.current = false;
+            }, 500);
+        }
 
         pointerIdRef.current = null;
         dragStartPointerRef.current = null;
@@ -110,7 +113,6 @@ const AIScannerButton = ({ onClick }: TAIScannerButtonProps) => {
 
         // Let the browser's single native click activate a tap. A drag is
         // suppressed by handleWrapperClick above; firing here would double-run.
-        void wasClick;
     }, []);
 
     const handleWrapperClick = useCallback(
