@@ -318,11 +318,11 @@
 }
 
 
-// Keep the AI control draggable on touch devices. The restriction is local to
-// the button, so normal page scrolling remains available everywhere else.
+// Preserve native vertical page scrolling when a finger starts over the AI
+// control. Horizontal movement can still reposition it without hijacking scroll.
 @media (pointer: coarse) {
     .ai-scanner-button__wrapper {
-        touch-action: none;
+        touch-action: pan-y;
     }
 }
 
