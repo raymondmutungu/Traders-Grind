@@ -36,9 +36,10 @@ const AIScannerButton = ({ onClick }: TAIScannerButtonProps) => {
 
     const handlePointerDown = useCallback(
         (e: React.PointerEvent<HTMLDivElement>) => {
-            // Keep touch gestures native so a finger can scroll past this control.
-            // Mouse and pen users can still drag it to reposition it.
-            if (e.pointerType === 'touch' || e.button !== POINTER_BUTTON_PRIMARY) return;
+            // Touch, mouse and pen can all reposition the floating control.
+            // The small fixed hit area uses touch-action:none in CSS so dragging
+            // the button is reliable without changing scrolling elsewhere.
+            if (e.button !== POINTER_BUTTON_PRIMARY) return;
             const node = nodeRef.current;
             if (!node) return;
 
@@ -91,11 +92,14 @@ const AIScannerButton = ({ onClick }: TAIScannerButtonProps) => {
         if (pointerIdRef.current !== e.pointerId) return;
 
         const wasClick = shouldClickOnReleaseRef.current && !draggedRef.current;
-        // Prevent the browser's follow-up click from firing a second activation.
-        suppressNativeClickRef.current = true;
-        window.setTimeout(() => {
-            suppressNativeClickRef.current = false;
-        }, 500);
+        // A tap is activated by the browser's native click. Suppress only the
+        // synthetic click that follows a drag, otherwise a normal tap is lost.
+        suppressNativeClickRef.current = !wasClick;
+        if (!wasClick) {
+            window.setTimeout(() => {
+                suppressNativeClickRef.current = false;
+            }, 500);
+        }
 
         pointerIdRef.current = null;
         dragStartPointerRef.current = null;
@@ -107,20 +111,18 @@ const AIScannerButton = ({ onClick }: TAIScannerButtonProps) => {
             nodeRef.current?.releasePointerCapture(e.pointerId);
         } catch (_) {}
 
-        if (wasClick) {
-            window.setTimeout(() => performClick(), 0);
-        }
-    }, [performClick]);
+        // Let the browser's single native click activate a tap. A drag is
+        // suppressed by handleWrapperClick above; firing here would double-run.
+    }, []);
 
-    const handleButtonClickCapture = useCallback(
-        (e: React.MouseEvent<HTMLButtonElement>) => {
-            e.stopPropagation();
+    const handleWrapperClick = useCallback(
+        (e: React.MouseEvent<HTMLDivElement>) => {
             if (suppressNativeClickRef.current) {
                 e.preventDefault();
+                e.stopPropagation();
                 suppressNativeClickRef.current = false;
                 return;
             }
-            // Touch taps skip pointer capture and activate through the native click.
             performClick();
         },
         [performClick]
@@ -134,7 +136,7 @@ const AIScannerButton = ({ onClick }: TAIScannerButtonProps) => {
             tabIndex={0}
             aria-label='AI Scanner'
             style={{ transform: `translate3d(${position.x}px, ${position.y}px, 0)` }}
-            onClick={performClick}
+            onClick={handleWrapperClick}
             onPointerDown={handlePointerDown}
             onPointerMove={handlePointerMove}
             onPointerUp={handlePointerEnd}
@@ -154,7 +156,6 @@ const AIScannerButton = ({ onClick }: TAIScannerButtonProps) => {
                     className='ai-scanner-button__button'
                     tabIndex={-1}
                     aria-hidden='true'
-                    onClickCapture={handleButtonClickCapture}
                 >
                     <span className='ai-scanner-button__label'>AI</span>
                     <span className='ai-scanner-button__sheen' aria-hidden='true' />

@@ -10,6 +10,7 @@
  *   - `ticks` (subscribe) for the live stream
  */
 import { api_base } from '@/external/bot-skeleton';
+import ApiHelpers from '@/external/bot-skeleton/services/api/api-helpers';
 
 import { pipToDecimals, quotesToDigits } from './digits';
 
@@ -111,6 +112,25 @@ const send = async <T = any>(request: Record<string, unknown>): Promise<T> => {
     }
 
     throw last_error ?? new DerivDataError('Deriv API request failed');
+};
+
+/**
+ * Symbols supported by the existing Bot Builder. The scanner must not offer
+ * markets that the Blockly trading engine cannot resolve in its own market map.
+ */
+export const getBotSupportedSymbolCodes = async (): Promise<Set<string>> => {
+    const active_symbols = ApiHelpers.instance?.active_symbols;
+    if (!active_symbols) {
+        throw new DerivDataError('Bot Builder market services are not ready. Please reconnect to Deriv and try again.', 'bot_symbols_not_ready');
+    }
+
+    await active_symbols.retrieveActiveSymbols();
+    const symbols = active_symbols.getSymbolsForBot();
+    return new Set(
+        (symbols ?? [])
+            .map((item: { value?: string }) => item?.value)
+            .filter((symbol: unknown): symbol is string => typeof symbol === 'string' && symbol.length > 0)
+    );
 };
 
 /* ------------------------------------------------------------------ symbols */

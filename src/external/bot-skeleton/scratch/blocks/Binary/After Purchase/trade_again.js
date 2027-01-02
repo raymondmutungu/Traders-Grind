@@ -7,6 +7,18 @@ window.Blockly.Blocks.trade_again = {
 
         // Ensure one of this type per statement-stack
         this.setNextStatement(false);
+        this.ai_max_trades = 0;
+        this.mutationToDom = function () {
+            const mutation = document.createElement('mutation');
+            if (this.ai_max_trades > 0) {
+                mutation.setAttribute('ai_max_trades', String(this.ai_max_trades));
+            }
+            return mutation;
+        };
+        this.domToMutation = function (xml) {
+            const limit = Number(xml.getAttribute('ai_max_trades'));
+            this.ai_max_trades = Number.isFinite(limit) && limit > 0 ? Math.trunc(limit) : 0;
+        };
     },
     definition() {
         return {
@@ -34,11 +46,20 @@ window.Blockly.Blocks.trade_again = {
     restricted_parents: ['after_purchase'],
 };
 
-window.Blockly.JavaScript.javascriptGenerator.forBlock.trade_again = () => {
-    const code = `
-        Bot.isTradeAgain(true);\n
-        return true;\n
-    `;
+window.Blockly.JavaScript.javascriptGenerator.forBlock.trade_again = block => {
+    const maxTrades = Number(block.ai_max_trades);
+    if (Number.isFinite(maxTrades) && maxTrades > 0) {
+        return `
+            if ((Bot.getTotalRuns() - Bot.getAiStartRuns()) < ${Math.trunc(maxTrades)}) {
+                Bot.isTradeAgain(true);
+                return true;
+            }
+            return false;
+        `;
+    }
 
-    return code;
+    return `
+        Bot.isTradeAgain(true);
+        return true;
+    `;
 };

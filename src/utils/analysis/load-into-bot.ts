@@ -7,6 +7,7 @@
  * field onto the strategy's `purchase` block.
  */
 import { DBOT_TABS } from '@/constants/bot-contents';
+import ApiHelpers from '@/external/bot-skeleton/services/api/api-helpers';
 
 import { TStrategyDefinition } from './strategies';
 
@@ -14,7 +15,7 @@ export type TBotParams = {
     stake: number;
     /** Martingale multiplier. */
     martingale: number;
-    /** Consecutive wins to stop after (0 = no limit). */
+    /** Maximum number of completed trades for this AI run. */
     wins: number;
     /** Stop loss in account currency (0 = none). */
     stopLoss: number;
@@ -66,8 +67,8 @@ export const buildQuickStrategyFormData = (
         boolean_martingale: !!params.useMartingale,
         boolean_max_stake: Number(params.stopLoss) > 0,
         max_stake: stop_loss,
-        boolean_tick_count: Number(params.wins) > 0,
-        tick_count: String(Math.max(0, Math.trunc(params.wins))),
+        // Used by QuickStrategyStore to add a run-scoped limit to the AI strategy.
+        ai_max_trades: Math.max(1, Math.trunc(Number(params.wins) || 5)),
         take_profit: '0',
         profit: '0',
         loss: stop_loss,
@@ -100,6 +101,20 @@ const persistFormData = (form_data: Record<string, any>, meta: TLoadMeta) => {
 };
 
 /**
+ * Wait for the lazy Bot Builder workspace to mount after changing tabs.
+ * Mobile devices can take substantially longer than the old fixed 250ms delay.
+ */
+const waitForBotBuilderWorkspace = async (timeout_ms = 15000): Promise<void> => {
+    const deadline = Date.now() + timeout_ms;
+    while (Date.now() < deadline) {
+        const blockly = (window as unknown as { Blockly?: { derivWorkspace?: unknown } }).Blockly;
+        if (blockly?.derivWorkspace) return;
+        await new Promise<void>(resolve => setTimeout(resolve, 100));
+    }
+    throw new Error('Bot Builder is still loading. Please wait a moment and try again.');
+};
+
+/**
  * Load a scanned strategy into the bot builder, optionally starting it.
  *
  * `run` is only ever true from an explicit user action (the parameters dialog),
@@ -116,10 +131,20 @@ export const loadStrategyIntoBot = async (
     }
 ): Promise<void> => {
     const { quick_strategy, dashboard } = store;
-    if (!quick_strategy || !dashboard) throw new Error('Bot builder is not ready yet.');
+    if (!quick_strategy || !dashboard) throw new Error('Bot Builder is not ready yet.');
+
+    // Resolve the scanned market against the same catalogue used by the
+    // official Bot Builder before submitting anything to Blockly.
+    const active_symbols = ApiHelpers.instance?.active_symbols;
+    if (!active_symbols) throw new Error('Deriv market services are not ready. Please reconnect and try again.');
+    await active_symbols.retrieveActiveSymbols();
+    const bot_symbol = active_symbols.getSymbolsForBot().find((item: { value?: string }) => item?.value === input.symbol);
+    if (!bot_symbol?.value) {
+        throw new Error('The selected market is no longer available in Bot Builder. Please scan again for a supported market.');
+    }
 
     const form_data = buildQuickStrategyFormData(
-        input.symbol,
+        bot_symbol.value,
         input.definition,
         input.params,
         input.run ? 'RUN' : 'LOAD'
@@ -135,7 +160,8 @@ export const loadStrategyIntoBot = async (
     // so the strategy is submitted directly (and started when action is RUN).
     quick_strategy.setSelectedStrategy(input.params.useMartingale ? 'MARTINGALE' : 'D_ALEMBERT');
 
-    // Let the bot-builder workspace mount before the strategy XML is loaded.
-    await new Promise<void>(resolve => setTimeout(resolve, 250));
+    // Wait for the actual Blockly workspace instead of guessing with a short
+    // timeout; slow phones can take longer to mount the lazy Bot Builder tab.
+    await waitForBotBuilderWorkspace();
     await quick_strategy.onSubmit(form_data);
 };

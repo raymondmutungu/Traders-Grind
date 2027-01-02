@@ -49,6 +49,41 @@ interface IQuickStrategyStore {
     setOptionsLoading: (is_loading: boolean) => void;
 }
 
+/**
+ * Attach a run-scoped trade cap to the existing Trade again block.
+ * Keep the block directly under after_purchase so Blockly's TradeAgain
+ * connection check and the official strategy structure remain valid.
+ */
+const applyAiTradeLimit = (strategy_dom: Document, max_trades: number) => {
+    const limit = Math.max(1, Math.min(1000, Math.trunc(Number(max_trades) || 5)));
+    const after_purchase = strategy_dom.querySelector('block[type="after_purchase"]');
+    const after_stack = after_purchase
+        ? Array.from(after_purchase.children).find(
+              child => child.tagName.toLowerCase() === 'statement' && child.getAttribute('name') === 'AFTERPURCHASE_STACK'
+          )
+        : null;
+    const trade_again = after_stack
+        ? Array.from(after_stack.children).find(
+              child => child.tagName.toLowerCase() === 'block' && child.getAttribute('type') === 'trade_again'
+          )
+        : null;
+
+    if (!trade_again) {
+        throw new Error('This strategy template cannot accept a trade limit.');
+    }
+
+    const mutation = strategy_dom.createElement('mutation');
+    mutation.setAttribute('ai_max_trades', String(limit));
+    const existing_mutation = Array.from(trade_again.children).find(
+        child => child.tagName.toLowerCase() === 'mutation'
+    );
+    if (existing_mutation) {
+        trade_again.replaceChild(mutation, existing_mutation);
+    } else {
+        trade_again.insertBefore(mutation, trade_again.firstChild);
+    }
+};
+
 export default class QuickStrategyStore implements IQuickStrategyStore {
     root_store: RootStore;
     is_open = false;
@@ -187,7 +222,11 @@ export default class QuickStrategyStore implements IQuickStrategyStore {
                 el_block.innerHTML = value;
             });
         };
-        const { unit, action, type, growth_rate, ...rest_data } = data;
+        const { unit, action, type, growth_rate, ai_max_trades, ...rest_data } = data;
+
+        if (Number(ai_max_trades) > 0) {
+            applyAiTradeLimit(strategy_dom, Number(ai_max_trades));
+        }
         const fields_to_update = {
             market,
             submarket,

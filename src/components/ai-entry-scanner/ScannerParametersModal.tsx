@@ -216,7 +216,7 @@ const ScannerParametersModal: React.FC<TProps> = ({ isOpen, onClose, onRun }) =>
                                     marginBottom: '0.8rem',
                                 }}
                             >
-                                NUMBER OF WINS
+                                MAXIMUM TRADES
                             </label>
                             <input
                                 type='number'

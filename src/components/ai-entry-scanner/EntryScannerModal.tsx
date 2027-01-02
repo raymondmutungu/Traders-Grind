@@ -4,6 +4,7 @@ import { localize } from '@deriv-com/translations';
 
 import { useStore } from '@/hooks/useStore';
 import {
+    getBotSupportedSymbolCodes,
     loadStrategyIntoBot,
     pickBest,
     scanMarkets,
@@ -121,8 +122,16 @@ const EntryScannerModal: React.FC<TProps> = ({ isOpen, onClose }) => {
         setProgress(null);
 
         try {
+            // Keep the AI results aligned with the exact symbol catalogue used
+            // by Blockly. A market that the scanner can quote but Bot Builder
+            // cannot map would otherwise fail later as an "Invalid symbol".
+            const bot_symbols = await getBotSupportedSymbolCodes();
+            if (!bot_symbols.size) {
+                throw new Error(localize('Bot Builder has no available markets yet. Please reconnect to Deriv and scan again.'));
+            }
             const scan = await scanMarkets({
                 ticks,
+                symbols: Array.from(bot_symbols),
                 families: family === 'all' ? undefined : [family],
                 cancellation,
                 onProgress: next => {

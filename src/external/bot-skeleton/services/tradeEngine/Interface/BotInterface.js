@@ -3,10 +3,14 @@ import { createDetails } from '../utils/helpers';
 
 const getBotInterface = tradeEngine => {
     const getDetail = i => createDetails(tradeEngine.data.contract)[i];
+    let aiStartRuns = 0;
 
     return {
         init: (...args) => tradeEngine.init(...args),
-        start: (...args) => tradeEngine.start(...args),
+        start: (...args) => {
+            aiStartRuns = tradeEngine.getTotalRuns();
+            return tradeEngine.start(...args);
+        },
         stop: (...args) => tradeEngine.stop(...args),
         purchase: contract_type => tradeEngine.purchase(contract_type),
         getAskPrice: contract_type => Number(getProposal(contract_type, tradeEngine).ask_price),
@@ -17,6 +21,8 @@ const getBotInterface = tradeEngine => {
         getSellPrice: () => getSellPrice(tradeEngine),
         isResult: result => getDetail(10) === result,
         isTradeAgain: result => globalObserver.emit('bot.trade_again', result),
+        getTotalRuns: () => tradeEngine.getTotalRuns(),
+        getAiStartRuns: () => aiStartRuns,
         readDetails: i => getDetail(i - 1),
     };
 };
