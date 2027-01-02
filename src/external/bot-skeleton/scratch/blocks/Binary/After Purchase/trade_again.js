@@ -34,11 +34,20 @@ window.Blockly.Blocks.trade_again = {
     restricted_parents: ['after_purchase'],
 };
 
-window.Blockly.JavaScript.javascriptGenerator.forBlock.trade_again = () => {
-    const code = `
-        Bot.isTradeAgain(true);\n
-        return true;\n
-    `;
+window.Blockly.JavaScript.javascriptGenerator.forBlock.trade_again = block => {
+    const maxTrades = Number(block.getAttribute('tg_ai_max_trades'));
+    if (Number.isFinite(maxTrades) && maxTrades > 0) {
+        return `
+            if ((Bot.getTotalRuns() - Bot.getAiStartRuns()) < ${Math.trunc(maxTrades)}) {
+                Bot.isTradeAgain(true);
+                return true;
+            }
+            return false;
+        `;
+    }
 
-    return code;
+    return `
+        Bot.isTradeAgain(true);\\n
+        return true;\\n
+    `;
 };
