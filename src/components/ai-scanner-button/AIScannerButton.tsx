@@ -108,20 +108,19 @@ const AIScannerButton = ({ onClick }: TAIScannerButtonProps) => {
             nodeRef.current?.releasePointerCapture(e.pointerId);
         } catch (_) {}
 
-        if (wasClick) {
-            window.setTimeout(() => performClick(), 0);
-        }
-    }, [performClick]);
+        // Let the browser's single native click activate a tap. A drag is
+        // suppressed by handleWrapperClick above; firing here would double-run.
+        void wasClick;
+    }, []);
 
-    const handleButtonClickCapture = useCallback(
-        (e: React.MouseEvent<HTMLButtonElement>) => {
-            e.stopPropagation();
+    const handleWrapperClick = useCallback(
+        (e: React.MouseEvent<HTMLDivElement>) => {
             if (suppressNativeClickRef.current) {
                 e.preventDefault();
+                e.stopPropagation();
                 suppressNativeClickRef.current = false;
                 return;
             }
-            // A tap is handled by the native click; a completed drag is suppressed.
             performClick();
         },
         [performClick]
@@ -135,7 +134,7 @@ const AIScannerButton = ({ onClick }: TAIScannerButtonProps) => {
             tabIndex={0}
             aria-label='AI Scanner'
             style={{ transform: `translate3d(${position.x}px, ${position.y}px, 0)` }}
-            onClick={performClick}
+            onClick={handleWrapperClick}
             onPointerDown={handlePointerDown}
             onPointerMove={handlePointerMove}
             onPointerUp={handlePointerEnd}
@@ -155,7 +154,6 @@ const AIScannerButton = ({ onClick }: TAIScannerButtonProps) => {
                     className='ai-scanner-button__button'
                     tabIndex={-1}
                     aria-hidden='true'
-                    onClickCapture={handleButtonClickCapture}
                 >
                     <span className='ai-scanner-button__label'>AI</span>
                     <span className='ai-scanner-button__sheen' aria-hidden='true' />
